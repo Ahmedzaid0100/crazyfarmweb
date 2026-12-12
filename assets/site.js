@@ -109,7 +109,7 @@
             </nav>
             <div class="nav-actions">
               <button type="button" id="langSwitchBtn" class="lang-btn" onclick="toggleWebLang()">عربي</button>
-              <a href="https://t.me/crazyfarmgamey" target="_blank" rel="noopener" class="btn-primary" style="padding:7px 12px;font-size:0.78rem;" data-i18n="navTg">Telegram Bot</a>
+              <a href="https://t.me/happyfarmHFCbot" target="_blank" rel="noopener" class="btn-primary" style="padding:7px 12px;font-size:0.78rem;" data-i18n="navTg">Telegram Bot</a>
             </div>
           </div>
         </header>
