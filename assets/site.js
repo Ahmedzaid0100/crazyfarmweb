@@ -1,6 +1,11 @@
 (function () {
   const LANG_KEY = 'cf_web_lang';
   const PTS_KEY = 'cf_web_points';
+  const TG_SESSION_KEY = 'cf_web_tg_session';
+  const TG_USER_KEY = 'cf_web_tg_user';
+  const SUPABASE_URL = 'https://jcbpgjtaoavqzwiixaha.supabase.co';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjYnBnanRhb2F2cXp3aWl4YWhhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMxMTE1MzUsImV4cCI6MjEwODY4NzUzNX0.q-HHRVzYeQFZNQfQmCpm9B33pdAiWZk95uwvMeVWcTk';
+  const WEB_SYNC_URL = SUPABASE_URL + '/functions/v1/web-arcade-sync';
 
   const I18N = {
     en: {
@@ -18,14 +23,18 @@
       footerContact: 'Contact Us',
       heroKicker: 'WEB3 & BROWSER ARCADE',
       heroTitle: 'Play Crazy Farm Mini-Games Free in Your Browser',
-      heroDesc: 'Run with Yassen & Farida across 70 3D levels, solve 44 farm puzzles, command animal squads in 3D Battles Arena, and collect CFT rewards inside our Telegram ecosystem.',
+      heroDesc: 'Run with Yassen & Farida across 70 3D levels, solve 44 farm puzzles, command animal squads in 3D Battles Arena, and sync up to 50,000 Farm Points daily directly to your Telegram account.',
       heroPlayBtn: '▶ Play 4 Games Now',
       heroTgBtn: '✈️ Open Telegram Mini App',
       gamesTitle: '4 Playable Browser Games',
-      gamesSub: 'Instant HTML5 & 3D WebGL fun — no downloads required',
+      gamesSub: 'Play as Guest or link Telegram to sync points straight to @happyfarmHFCbot',
       guideCtaTitle: 'Explore the Full Strategy Guide & 29 Animal Farms',
       guideCtaSub: 'Learn every boss tactic, Jurassic sanctuary yield, and TON Web3 feature.',
-      guideCtaBtn: '📖 Read Complete Guide'
+      guideCtaBtn: '📖 Read Complete Guide',
+      playTitle: 'Crazy Farm — 4 Playable Games',
+      playWebScoreLabel: 'Web Score:',
+      playTipsTitle: 'Controls & Arcade Tips',
+      playSyncFooterNote: 'Points earned while linked with Telegram are saved directly to your @happyfarmHFCbot farm balance (up to 50,000 pts/day). Open the Telegram Mini App anytime to spend points on 29 animal pens, upgrades, and CFT rewards:'
     },
     ar: {
       navHome: 'الرئيسية',
@@ -42,14 +51,18 @@
       footerContact: 'تواصل معنا',
       heroKicker: 'ألعاب متصفح & WEB3',
       heroTitle: 'العب ألعاب Crazy Farm مجانًا مباشرة من المتصفح',
-      heroDesc: 'اجرِ بشخصيتي ياسين وفريدة في 70 مستوى ثلاثي الأبعاد، حل 44 لغزًا، قُد فريقك في حلبة المعارك 3D، واستكشف عالم المزارع والعملات في تليجرام.',
+      heroDesc: 'اجرِ بشخصيتي ياسين وفريدة في 70 مستوى ثلاثي الأبعاد، حل 44 لغزًا، قُد فريقك في حلبة المعارك 3D، واربط حساب تليجرام لحفظ ونقل حتى 50,000 نقطة يوميًا مباشرة إلى مزرعتك.',
       heroPlayBtn: '▶ العب الـ 4 ألعاب الآن',
       heroTgBtn: '✈️ افتح تطبيق تليجرام',
       gamesTitle: '4 ألعاب متاحة للعب الفوري',
-      gamesSub: 'ألعاب HTML5 و 3D WebGL سريعة بدون أي تحميل',
+      gamesSub: 'العب كزائر أو اربط تليجرام لإرسال نقاطك مباشرة إلى @happyfarmHFCbot',
       guideCtaTitle: 'استكشف الدليل الكامل والـ 29 حظيرة حيوانات',
       guideCtaSub: 'تعرّف على استراتيجيات الوحوش ومزرعة الجوراسيك واقتصاد CFT و TON.',
-      guideCtaBtn: '📖 اقرأ الدليل الكامل'
+      guideCtaBtn: '📖 اقرأ الدليل الكامل',
+      playTitle: 'Crazy Farm — 4 ألعاب متاحة للعب',
+      playWebScoreLabel: 'نقاط المتصفح:',
+      playTipsTitle: 'التحكم ونصائح اللعب',
+      playSyncFooterNote: 'أي نقاط تكسبها بعد ربط حساب تليجرام بتوصل مباشرة لرصيدك في @happyfarmHFCbot (حتى 50,000 نقطة يوميًا). افتح تطبيق تليجرام في أي وقت لاستخدام نقاطك في ترقية الـ 29 حظيرة ومكافآت CFT:'
     }
   };
 
@@ -74,6 +87,47 @@
     });
     const lb = document.getElementById('langSwitchBtn');
     if (lb) lb.textContent = dict.langBtn;
+    if (typeof window.onWebLangChanged === 'function') {
+      window.onWebLangChanged(lang);
+    }
+  };
+
+  window.getTgSession = function () {
+    const token = localStorage.getItem(TG_SESSION_KEY) || '';
+    let user = null;
+    try {
+      const raw = localStorage.getItem(TG_USER_KEY);
+      if (raw) user = JSON.parse(raw);
+    } catch (e) {}
+    return token && user && user.id ? { token, user } : null;
+  };
+
+  window.setTgSession = function (token, user) {
+    if (token) localStorage.setItem(TG_SESSION_KEY, token);
+    if (user) localStorage.setItem(TG_USER_KEY, JSON.stringify(user));
+  };
+
+  window.clearTgSession = function () {
+    localStorage.removeItem(TG_SESSION_KEY);
+    localStorage.removeItem(TG_USER_KEY);
+  };
+
+  window.callWebSyncApi = async function (action, payload) {
+    const sess = getTgSession();
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + SUPABASE_KEY,
+      'apikey': SUPABASE_KEY
+    };
+    if (sess && sess.token) {
+      headers['x-web-session'] = sess.token;
+    }
+    const resp = await fetch(WEB_SYNC_URL, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(Object.assign({ action }, payload || {}))
+    });
+    return await resp.json();
   };
 
   window.getWebPoints = function () {

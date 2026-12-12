@@ -30,10 +30,48 @@
     <div class="arcade-bar">
       <div>
         <span class="kicker">INSTANT BROWSER ARCADE</span>
-        <h1 style="font-size:1.55rem;">Crazy Farm — 4 Playable Games</h1>
+        <h1 style="font-size:1.55rem;" data-i18n="playTitle">Crazy Farm — 4 Playable Games</h1>
       </div>
-      <div class="pts-pill">🌾 Web Score: <span id="webArcadePoints">0</span></div>
+      <div class="pts-pill">🌾 <span data-i18n="playWebScoreLabel">Web Score:</span> <span id="webArcadePoints">0</span></div>
     </div>
+
+    <!-- TELEGRAM ACCOUNT SYNC BAR -->
+    <section id="tgSyncCard" class="tg-sync-card" aria-label="Telegram Account Sync">
+      <div class="tg-sync-info">
+        <div class="tg-sync-title" id="tgSyncTitle">✈️ Sync Points to Your Telegram Farm</div>
+        <p class="tg-sync-desc" id="tgSyncDesc"></p>
+        <div class="sync-progress-wrap" id="tgSyncProgressWrap" style="display:none;">
+          <div class="sync-progress-meta">
+            <span id="tgSyncDailyLabel">Today's Web Sync</span>
+            <span id="tgSyncDailyValue">0 / 50,000</span>
+          </div>
+          <div class="sync-progress-track">
+            <div class="sync-progress-fill" id="tgSyncProgressFill"></div>
+          </div>
+        </div>
+      </div>
+      <div class="tg-sync-actions">
+        <div id="tgLoggedOutBox" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+          <div id="tgLoginWidgetHost"></div>
+          <small id="tgLocalhostHint" class="muted" style="font-size:0.72rem;display:none;"></small>
+        </div>
+        <div id="tgLoggedInBox" style="display:none;flex-direction:column;align-items:flex-end;gap:8px;">
+          <div class="tg-user-row">
+            <img id="tgUserAvatar" class="tg-avatar" src="assets/showcase/cft_gold_coin.png" alt="Telegram User" />
+            <div style="line-height:1.25;">
+              <div id="tgUserName" style="font-weight:800;font-size:0.86rem;">Farmer</div>
+              <div id="tgUserHandle" class="muted" style="font-size:0.74rem;"></div>
+            </div>
+            <div class="tg-balance-pill">🪙 <span id="tgFarmPointsVal">0</span> pts</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="tg-mini-btn" id="tgRefreshBtn" onclick="refreshTgSyncBalance()">🔄 Refresh</button>
+            <a href="https://t.me/happyfarmHFCbot" target="_blank" rel="noopener" class="tg-mini-btn" style="color:#6ee7b7;border-color:rgba(52,211,153,0.4);" id="tgOpenBotBtn">✈️ Open Telegram</a>
+            <button type="button" class="tg-mini-btn" id="tgLogoutBtn" onclick="logoutTgSync()">Unlink</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <div class="arcade-tabs" role="tablist" aria-label="Choose Game">
       <button type="button" class="arc-tab" data-game="run" onclick="switchArcadeGame('run')">🏃‍♂️ Run &amp; Fight (70)</button>
@@ -59,7 +97,7 @@
 
     <!-- GAMEPLAY TIPS & CONTROLS -->
     <section class="glass-card article-wrap" style="max-width:100%;">
-      <h2>Controls &amp; Arcade Tips</h2>
+      <h2 data-i18n="playTipsTitle">Controls &amp; Arcade Tips</h2>
       <ul>
         <li><strong>Farm Run &amp; Fight:</strong> Pick <strong>Yassen</strong> or <strong>Farida</strong>. Use Arrow Keys / WASD on desktop or swipe / on-screen arrows on mobile to switch lanes, jump over obstacles, and slide under crates. On every 7th stage, press <strong>Space / Fire</strong> to blast the 3D Boss!</li>
         <li><strong>Puzzle Adventure:</strong> Click two tiles (or tap adjacent pieces) to rearrange the illustrated Crazy Farm scene across 44 levels.</li>
@@ -67,11 +105,13 @@
         <li><strong>Floby Animals:</strong> Flip cards quickly and remember matching pairs before the countdown ends across 27 levels.</li>
       </ul>
       <p class="muted" style="font-size:0.86rem;margin-top:8px;">
-        Want to sync CFT Token mining, 29 animal pens, and TON Wallet withdrawals?
-        <a href="https://t.me/happyfarmHFCbot" target="_blank" rel="noopener" style="color:#34d399;font-weight:800;">Launch the Crazy Farm Telegram Mini App →</a>
+        <span data-i18n="playSyncFooterNote">Points earned while linked with Telegram are saved directly to your @happyfarmHFCbot farm balance (up to 50,000 pts/day). Open the Telegram Mini App anytime to spend points on 29 animal pens, upgrades, and CFT rewards:</span>
+        <a href="https://t.me/happyfarmHFCbot" target="_blank" rel="noopener" style="color:#34d399;font-weight:800;">@happyfarmHFCbot →</a>
       </p>
     </section>
   </main>
+
+  <div id="syncToast" class="sync-toast" role="status" aria-live="polite"></div>
 
   <!-- REWARDED WEB AD PLACEMENT MODAL (H5 Games Ads Ready) -->
   <div id="webRewardAdModal" class="ad-modal-backdrop" role="dialog" aria-modal="true">
@@ -89,7 +129,188 @@
   <div id="siteFooterHost"></div>
   <script src="assets/site.js"></script>
   <script>
+    const tgSyncState = {
+      farmPoints: 0,
+      dailyEarned: 0,
+      dailyCap: 50000,
+      widgetInjected: false
+    };
+
+    let syncToastTimer = null;
+    function showSyncToast(msg) {
+      const el = document.getElementById('syncToast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(syncToastTimer);
+      syncToastTimer = setTimeout(() => el.classList.remove('show'), 3800);
+    }
+
+    function ensureTelegramWidgetMounted() {
+      if (tgSyncState.widgetInjected) return;
+      const host = document.getElementById('tgLoginWidgetHost');
+      if (!host) return;
+      tgSyncState.widgetInjected = true;
+      const sc = document.createElement('script');
+      sc.async = true;
+      sc.src = 'https://telegram.org/js/telegram-widget.js?22';
+      sc.setAttribute('data-telegram-login', 'happyfarmHFCbot');
+      sc.setAttribute('data-size', 'medium');
+      sc.setAttribute('data-radius', '10');
+      sc.setAttribute('data-onauth', 'onCrazyFarmTgAuth(user)');
+      sc.setAttribute('data-request-access', 'write');
+      host.appendChild(sc);
+    }
+
+    function renderTgSyncCard() {
+      const lang = getWebLang();
+      const isAr = lang === 'ar';
+      const sess = getTgSession();
+
+      const titleEl = document.getElementById('tgSyncTitle');
+      const descEl = document.getElementById('tgSyncDesc');
+      const progWrap = document.getElementById('tgSyncProgressWrap');
+      const outBox = document.getElementById('tgLoggedOutBox');
+      const inBox = document.getElementById('tgLoggedInBox');
+      const hintEl = document.getElementById('tgLocalhostHint');
+
+      if (sess) {
+        outBox.style.display = 'none';
+        inBox.style.display = 'flex';
+        progWrap.style.display = 'block';
+
+        titleEl.textContent = isAr
+          ? '✅ حساب تليجرام مربوط — الحفظ التلقائي مفعّل'
+          : '✅ Telegram Linked — Auto-Sync Active';
+        descEl.textContent = isAr
+          ? 'كل فوز في الـ 4 ألعاب بيتضاف فوراً لرصيدك في @happyfarmHFCbot. افتح اللعبة على تليجرام وهتلاقي نقاطك جاهزة!'
+          : 'Every win across all 4 games is saved straight to your @happyfarmHFCbot balance. Open Telegram anytime to spend them in your farm!';
+
+        document.getElementById('tgUserName').textContent = sess.user.full_name || 'Farmer';
+        document.getElementById('tgUserHandle').textContent = sess.user.username ? ('@' + sess.user.username) : ('ID: ' + sess.user.id);
+        document.getElementById('tgUserAvatar').src = sess.user.photo_url || 'assets/showcase/cft_gold_coin.png';
+        document.getElementById('tgFarmPointsVal').textContent = Number(tgSyncState.farmPoints || 0).toLocaleString('en-US');
+
+        document.getElementById('tgSyncDailyLabel').textContent = isAr ? 'مزامنة الويب اليوم (UTC)' : "Today's Web Sync (UTC)";
+        document.getElementById('tgSyncDailyValue').textContent =
+          `${Number(tgSyncState.dailyEarned || 0).toLocaleString('en-US')} / ${Number(tgSyncState.dailyCap || 50000).toLocaleString('en-US')}`;
+        const pct = Math.min(100, Math.round((Number(tgSyncState.dailyEarned || 0) / Math.max(1, tgSyncState.dailyCap || 50000)) * 100));
+        document.getElementById('tgSyncProgressFill').style.width = pct + '%';
+
+        document.getElementById('tgRefreshBtn').textContent = isAr ? '🔄 تحديث' : '🔄 Refresh';
+        document.getElementById('tgOpenBotBtn').textContent = isAr ? '✈️ افتح تليجرام' : '✈️ Open Telegram';
+        document.getElementById('tgLogoutBtn').textContent = isAr ? 'فصل الحساب' : 'Unlink';
+      } else {
+        inBox.style.display = 'none';
+        progWrap.style.display = 'none';
+        outBox.style.display = 'flex';
+
+        titleEl.textContent = isAr
+          ? '✈️ اربط حساب تليجرام لحفظ نقاطك واستخدامها في اللعبة'
+          : '✈️ Link Telegram to Save & Use Points in the Game';
+        descEl.textContent = isAr
+          ? 'بدون تسجيل دخول، نقاط المتصفح بتكون للتجربة محلياً فقط. اربط حسابك في تليجرام عشان تبعت حتى 50,000 نقطة يومياً لحسابك في @happyfarmHFCbot تلقائياً!'
+          : 'Playing as a guest keeps points only in this browser. Log in with Telegram to save and send up to 50,000 Farm Points/day directly to your @happyfarmHFCbot account!';
+
+        ensureTelegramWidgetMounted();
+        const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        if (hintEl) {
+          hintEl.style.display = isLocal ? 'block' : 'none';
+          hintEl.textContent = isAr
+            ? 'ملاحظة: زر تسجيل دخول تليجرام الرسمي يتفعل تلقائياً على الدومين crazyfarm.space بعد ربطه في @BotFather.'
+            : 'Note: Official Telegram Login activates automatically on crazyfarm.space once configured via @BotFather /setdomain.';
+        }
+      }
+    }
+
+    window.onWebLangChanged = function () {
+      renderTgSyncCard();
+    };
+
+    window.onCrazyFarmTgAuth = async function (tgUser) {
+      const isAr = getWebLang() === 'ar';
+      try {
+        const res = await callWebSyncApi('web_login', { auth: tgUser });
+        if (!res || !res.ok) {
+          showSyncToast(isAr ? '❌ تعذر التحقق من تسجيل دخول تليجرام.' : '❌ Telegram login verification failed.');
+          return;
+        }
+        setTgSession(res.session_token, res.user);
+        tgSyncState.farmPoints = Number(res.farm_points || 0);
+        tgSyncState.dailyEarned = Number(res.daily_earned || 0);
+        tgSyncState.dailyCap = Number(res.daily_cap || 50000);
+        renderTgSyncCard();
+        showSyncToast(isAr ? '✅ تم ربط حساب تليجرام بنجاح!' : '✅ Telegram account linked successfully!');
+      } catch (e) {
+        showSyncToast(isAr ? '⚠️ خطأ في الاتصال بسيرفر المزامنة.' : '⚠️ Could not reach sync server.');
+      }
+    };
+
+    async function refreshTgSyncBalance() {
+      const sess = getTgSession();
+      if (!sess) return;
+      const isAr = getWebLang() === 'ar';
+      try {
+        const res = await callWebSyncApi('get_balance');
+        if (res && res.ok) {
+          tgSyncState.farmPoints = Number(res.farm_points || 0);
+          tgSyncState.dailyEarned = Number(res.daily_earned || 0);
+          tgSyncState.dailyCap = Number(res.daily_cap || 50000);
+          renderTgSyncCard();
+        } else if (res && res.reason === 'session_expired') {
+          clearTgSession();
+          renderTgSyncCard();
+          showSyncToast(isAr ? 'انتهت الجلسة، سجل دخول تليجرام مرة أخرى.' : 'Session expired. Please log in with Telegram again.');
+        }
+      } catch (e) {}
+    }
+
+    function logoutTgSync() {
+      clearTgSession();
+      renderTgSyncCard();
+    }
+
+    async function syncGameWinToTelegram(gameKey, baseReward, doubled) {
+      const sess = getTgSession();
+      if (!sess) return;
+      const isAr = getWebLang() === 'ar';
+      try {
+        const res = await callWebSyncApi('claim_game_reward', {
+          game: gameKey,
+          base_reward: baseReward,
+          doubled: Boolean(doubled),
+          username: sess.user.username || '',
+          full_name: sess.user.full_name || ''
+        });
+        if (res && res.ok) {
+          tgSyncState.farmPoints = Number(res.farm_points || 0);
+          tgSyncState.dailyEarned = Number(res.daily_earned || 0);
+          tgSyncState.dailyCap = Number(res.daily_cap || 50000);
+          renderTgSyncCard();
+          showSyncToast(
+            isAr
+              ? `✅ تم حفظ +${Number(res.awarded).toLocaleString('en-US')} نقطة في حسابك بتليجرام!`
+              : `✅ +${Number(res.awarded).toLocaleString('en-US')} pts saved to your Telegram Farm!`
+          );
+        } else if (res && res.reason === 'daily_cap_reached') {
+          tgSyncState.dailyEarned = Number(res.daily_earned || tgSyncState.dailyCap);
+          renderTgSyncCard();
+          showSyncToast(
+            isAr
+              ? '⏳ وصلت للحد الأقصى للمزامنة اليوم (50,000 نقطة). تقدر تكمل لعب كزائر!'
+              : '⏳ Daily Telegram sync cap (50,000 pts) reached for today. Keep playing as guest!'
+          );
+        } else if (res && res.reason === 'session_expired') {
+          clearTgSession();
+          renderTgSyncCard();
+          showSyncToast(isAr ? 'انتهت الجلسة، أعد ربط تليجرام.' : 'Session expired — please re-link Telegram.');
+        }
+      } catch (e) {}
+    }
+
     renderSiteChrome('play');
+    renderTgSyncCard();
+    refreshTgSyncBalance();
     document.getElementById('webArcadePoints').textContent = getWebPoints().toLocaleString('en-US');
 
     const GAMES = {
@@ -203,6 +424,7 @@
           if (ok) {
             const total = base * 2;
             addWebPoints(total);
+            syncGameWinToTelegram(currentGameKey, base, true);
             reply(true, total, 2);
           } else {
             reply(false, 0, 1);
@@ -210,6 +432,7 @@
         });
       } else {
         addWebPoints(base);
+        syncGameWinToTelegram(currentGameKey, base, false);
         reply(true, base, 1);
       }
     });
