@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Play Crazy Farm Arcade — Run &amp; Fight, Puzzle, Battles Arena &amp; Floby</title>
+  <meta name="description" content="Play all 4 Crazy Farm browser games directly online: 3D Run & Fight (70 levels), Puzzle Adventure (44 levels), Battles Arena 3D, and Floby Animals." />
+  <link rel="canonical" href="https://crazyfarm.space/play.html" />
+  <link rel="icon" type="image/png" href="assets/showcase/cft_gold_coin.png" />
+  <link rel="stylesheet" href="assets/site.css" />
+  <!-- Google AdSense & H5 Games Ads Placement API (activate after AdSense approval) -->
+  <!-- <script async data-ad-client="ca-pub-XXXXXXXXXXXXXXXX" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script> -->
+  <style>
+    .ad-modal-backdrop {
+      position: fixed; inset: 0; z-index: 120; background: rgba(2, 6, 23, 0.88);
+      backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .ad-modal-backdrop.open { display: flex; }
+    .ad-modal-box {
+      width: 100%; max-width: 380px; border-radius: 22px; padding: 22px; text-align: center;
+      background: #0f172a; border: 1.5px solid rgba(52, 211, 153, 0.45);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+    }
+  </style>
+</head>
+<body>
+  <div id="siteHeaderHost"></div>
+
+  <main class="container">
+    <div class="arcade-bar">
+      <div>
+        <span class="kicker">INSTANT BROWSER ARCADE</span>
+        <h1 style="font-size:1.55rem;">Crazy Farm — 4 Playable Games</h1>
+      </div>
+      <div class="pts-pill">🌾 Web Score: <span id="webArcadePoints">0</span></div>
+    </div>
+
+    <div class="arcade-tabs" role="tablist" aria-label="Choose Game">
+      <button type="button" class="arc-tab" data-game="run" onclick="switchArcadeGame('run')">🏃‍♂️ Run &amp; Fight (70)</button>
+      <button type="button" class="arc-tab" data-game="puzzle" onclick="switchArcadeGame('puzzle')">🧩 Puzzle Adventure (44)</button>
+      <button type="button" class="arc-tab" data-game="battles" onclick="switchArcadeGame('battles')">⚔️ Battles Arena 3D</button>
+      <button type="button" class="arc-tab" data-game="floby" onclick="switchArcadeGame('floby')">🃏 Floby Animals (27)</button>
+    </div>
+
+    <!-- ADSENSE TOP LEADERBOARD -->
+    <aside class="ad-slot" aria-label="Advertisement">
+      <div class="ad-label">Sponsored Ad Space (Above Game Stage)</div>
+    </aside>
+
+    <!-- GAME STAGE IFRAME -->
+    <div class="arcade-stage">
+      <iframe id="arcadeFrame" src="" title="Crazy Farm Game Player" allow="autoplay"></iframe>
+    </div>
+
+    <!-- ADSENSE BOTTOM BANNER -->
+    <aside class="ad-slot" aria-label="Advertisement">
+      <div class="ad-label">Sponsored Ad Space (Below Game Stage)</div>
+    </aside>
+
+    <!-- GAMEPLAY TIPS & CONTROLS -->
+    <section class="glass-card article-wrap" style="max-width:100%;">
+      <h2>Controls &amp; Arcade Tips</h2>
+      <ul>
+        <li><strong>Farm Run &amp; Fight:</strong> Pick <strong>Yassen</strong> or <strong>Farida</strong>. Use Arrow Keys / WASD on desktop or swipe / on-screen arrows on mobile to switch lanes, jump over obstacles, and slide under crates. On every 7th stage, press <strong>Space / Fire</strong> to blast the 3D Boss!</li>
+        <li><strong>Puzzle Adventure:</strong> Click two tiles (or tap adjacent pieces) to rearrange the illustrated Crazy Farm scene across 44 levels.</li>
+        <li><strong>Battles Arena 3D:</strong> Select 3v3, 5v5, or 7v7 Boss Raid, then trigger <strong>Hero Strike</strong> whenever the cooldown charges to hit the entire enemy squad.</li>
+        <li><strong>Floby Animals:</strong> Flip cards quickly and remember matching pairs before the countdown ends across 27 levels.</li>
+      </ul>
+      <p class="muted" style="font-size:0.86rem;margin-top:8px;">
+        Want to sync CFT Token mining, 29 animal pens, and TON Wallet withdrawals?
+        <a href="https://t.me/crazyfarmgamey" target="_blank" rel="noopener" style="color:#34d399;font-weight:800;">Launch the Crazy Farm Telegram Mini App →</a>
+      </p>
+    </section>
+  </main>
+
+  <!-- REWARDED WEB AD PLACEMENT MODAL (H5 Games Ads Ready) -->
+  <div id="webRewardAdModal" class="ad-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="ad-modal-box">
+      <span class="kicker">REWARDED AD PLACEMENT</span>
+      <h3 style="margin-top:4px;font-size:1.15rem;">Crazy Farm Web Sponsor</h3>
+      <p class="muted" style="font-size:0.84rem;margin:8px 0 14px;" id="webAdCountdownText">Unlocking your 2x bonus reward in 3s...</p>
+      <div class="ad-slot" style="margin:0 0 14px;min-height:110px;">
+        <div class="ad-label">H5 Rewarded / Display Ad Unit</div>
+      </div>
+      <button type="button" id="webAdClaimBtn" class="btn-primary" style="width:100%;" disabled>Please wait (3s)...</button>
+    </div>
+  </div>
+
+  <div id="siteFooterHost"></div>
+  <script src="assets/site.js"></script>
+  <script>
+    renderSiteChrome('play');
+    document.getElementById('webArcadePoints').textContent = getWebPoints().toLocaleString('en-US');
+
+    const GAMES = {
+      run: {
+        src: 'games/run-and-fight/index.html',
+        claimType: 'CRAZYFARM_RUN_WIN_CLAIM',
+        resultType: 'CRAZYFARM_RUN_CLAIM_RESULT',
+        maxBase: 72000
+      },
+      puzzle: {
+        src: 'games/puzzle/index.html',
+        claimType: 'CRAZYFARM_PUZZLE_WIN_CLAIM',
+        resultType: 'CRAZYFARM_PUZZLE_CLAIM_RESULT',
+        maxBase: 44000
+      },
+      battles: {
+        src: 'games/battles-arena/index.html',
+        claimType: 'CRAZYFARM_BATTLE_WIN_CLAIM',
+        resultType: 'CRAZYFARM_BATTLE_CLAIM_RESULT',
+        maxBase: 5000
+      },
+      floby: {
+        src: 'games/floby-animals/index.html',
+        claimType: 'CRAZYFARM_FLOBY_WIN_CLAIM',
+        resultType: 'CRAZYFARM_FLOBY_CLAIM_RESULT',
+        maxBase: 27000
+      }
+    };
+
+    let currentGameKey = 'run';
+
+    function switchArcadeGame(key) {
+      if (!GAMES[key]) key = 'run';
+      currentGameKey = key;
+      document.querySelectorAll('.arc-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-game') === key);
+      });
+      const frame = document.getElementById('arcadeFrame');
+      if (frame) frame.src = GAMES[key].src;
+      const url = new URL(window.location.href);
+      url.searchParams.set('game', key);
+      window.history.replaceState({}, '', url.toString());
+    }
+
+    function runWebRewardedAd(onComplete) {
+      // If Google H5 Games Ad Placement API is active, use it natively
+      if (typeof window.adBreak === 'function') {
+        try {
+          window.adBreak({
+            type: 'reward',
+            name: 'double_game_reward',
+            beforeReward: (showAdFn) => showAdFn(),
+            adDismissed: () => onComplete(false),
+            adViewed: () => onComplete(true),
+            adBreakDone: (info) => {
+              if (info && info.breakStatus !== 'viewed' && info.breakStatus !== 'dismissed') {
+                showFallbackWebAd(onComplete);
+              }
+            }
+          });
+          return;
+        } catch (e) {}
+      }
+      showFallbackWebAd(onComplete);
+    }
+
+    function showFallbackWebAd(onComplete) {
+      const modal = document.getElementById('webRewardAdModal');
+      const txt = document.getElementById('webAdCountdownText');
+      const btn = document.getElementById('webAdClaimBtn');
+      let sec = 3;
+      modal.classList.add('open');
+      btn.disabled = true;
+      btn.textContent = `Please wait (${sec}s)...`;
+      txt.textContent = `Unlocking your 2x bonus reward in ${sec}s...`;
+      const timer = setInterval(() => {
+        sec--;
+        if (sec > 0) {
+          btn.textContent = `Please wait (${sec}s)...`;
+          txt.textContent = `Unlocking your 2x bonus reward in ${sec}s...`;
+        } else {
+          clearInterval(timer);
+          btn.disabled = false;
+          btn.textContent = '✅ Collect 2x Reward';
+          txt.textContent = 'Bonus ready! Click below to credit your score.';
+          btn.onclick = () => {
+            modal.classList.remove('open');
+            onComplete(true);
+          };
+        }
+      }, 1000);
+    }
+
+    window.addEventListener('message', (event) => {
+      const d = event.data;
+      if (!d || !d.type) return;
+      const cfg = Object.values(GAMES).find((g) => g.claimType === d.type);
+      if (!cfg) return;
+      const frame = document.getElementById('arcadeFrame');
+      if (!frame || event.source !== frame.contentWindow) return;
+
+      const base = Math.max(100, Math.min(cfg.maxBase, Math.floor(Number(d.baseReward) || 1000)));
+      const reply = (ok, awarded, mult) => {
+        try {
+          frame.contentWindow.postMessage({ type: cfg.resultType, success: ok, awarded, multiplier: mult }, '*');
+        } catch (e) {}
+      };
+
+      if (d.doubled) {
+        runWebRewardedAd((ok) => {
+          if (ok) {
+            const total = base * 2;
+            addWebPoints(total);
+            reply(true, total, 2);
+          } else {
+            reply(false, 0, 1);
+          }
+        });
+      } else {
+        addWebPoints(base);
+        reply(true, base, 1);
+      }
+    });
+
+    const initialParam = new URLSearchParams(window.location.search).get('game');
+    switchArcadeGame(GAMES[initialParam] ? initialParam : 'run');
+  </script>
+</body>
+</html>

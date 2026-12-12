@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Battles Arena 3D - Crazy Farm</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #060b16;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      overflow: hidden;
+    }
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 20%, #1e1b4b 0%, #090e1c 70%);
+    }
+
+    /* MODE SELECTOR OVERLAY */
+    #mode-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 18px 14px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(6, 11, 22, 0.99));
+      overflow-y: auto;
+    }
+    #mode-screen.hidden { display: none; }
+    .hdr { text-align: center; margin-bottom: 14px; }
+    .hdr .badge {
+      display: inline-block; padding: 4px 12px; border-radius: 999px;
+      background: rgba(139, 92, 246, 0.16); border: 1px solid rgba(167, 139, 250, 0.4);
+      color: #c4b5fd; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.7px; margin-bottom: 6px;
+    }
+    .hdr h1 { font-size: 1.35rem; font-weight: 900; color: #f8fafc; }
+    .hdr p { font-size: 0.78rem; color: #94a3b8; margin-top: 3px; }
+    .modes-list {
+      display: flex; flex-direction: column; gap: 10px;
+      width: 100%; max-width: 400px; margin: 0 auto;
+    }
+    .mode-card {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      border-radius: 18px;
+      padding: 13px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      cursor: pointer; text-align: left; color: #f8fafc; font-family: inherit;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .mode-card:active { transform: scale(0.97); }
+    .mode-card:hover { border-color: #a78bfa; }
+    .mode-card.boss { border-color: rgba(245, 158, 11, 0.55); background: linear-gradient(135deg, rgba(49, 25, 68, 0.85), rgba(30, 41, 59, 0.92)); }
+    .mode-left { display: flex; align-items: center; gap: 11px; }
+    .mode-ico {
+      width: 46px; height: 46px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center; font-size: 1.5rem;
+      background: rgba(139, 92, 246, 0.18); border: 1px solid rgba(167, 139, 250, 0.35); flex-shrink: 0;
+    }
+    .mode-card.boss .mode-ico { background: rgba(245, 158, 11, 0.18); border-color: rgba(251, 191, 36, 0.45); }
+    .mode-title { font-size: 0.95rem; font-weight: 900; color: #fff; }
+    .mode-sub { font-size: 0.72rem; color: #94a3b8; margin-top: 2px; }
+    .mode-btn {
+      padding: 8px 14px; border-radius: 12px; font-weight: 900; font-size: 0.75rem;
+      background: linear-gradient(135deg, #7c3aed, #5b21b6); color: #fff; white-space: nowrap;
+    }
+    .mode-card.boss .mode-btn { background: linear-gradient(135deg, #f59e0b, #d97706); color: #1e1b4b; }
+
+    /* ARENA HUD & CANVAS */
+    #arena-stage { position: relative; flex: 1; width: 100%; height: 100%; overflow: hidden; }
+    #arenaCanvas { width: 100%; height: 100%; display: block; }
+
+    #hud-top {
+      position: absolute; top: 10px; left: 10px; right: 10px; z-index: 20;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 16px;
+      padding: 8px 10px;
+    }
+    .hp-col { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .hp-lbl { display: flex; justify-content: space-between; font-size: 0.68rem; font-weight: 800; color: #cbd5e1; }
+    .hp-track { width: 100%; height: 9px; background: rgba(2, 6, 23, 0.75); border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); }
+    .hp-fill { height: 100%; width: 100%; transition: width 0.25s ease; }
+    .hp-player { background: linear-gradient(90deg, #10b981, #34d399); }
+    .hp-enemy { background: linear-gradient(90deg, #ef4444, #f97316); }
+    .vs-pill {
+      padding: 4px 8px; border-radius: 10px; background: rgba(255,255,255,0.08);
+      font-size: 0.72rem; font-weight: 900; color: #fde047;
+    }
+    .back-btn {
+      width: 30px; height: 30px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(239, 68, 68, 0.22); color: #fecaca; font-weight: 900; cursor: pointer;
+    }
+
+    #hud-bottom {
+      position: absolute; bottom: 12px; left: 12px; right: 12px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .log-pill {
+      flex: 1; background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 14px;
+      padding: 9px 12px; font-size: 0.74rem; font-weight: 700; color: #e2e8f0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #btnStrike {
+      padding: 10px 16px; border-radius: 14px; border: 1.5px solid rgba(251, 191, 36, 0.65);
+      background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a;
+      font-weight: 900; font-size: 0.78rem; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35);
+    }
+    #btnStrike:disabled { opacity: 0.48; cursor: not-allowed; filter: grayscale(0.5); box-shadow: none; }
+
+    /* RESULT MODAL */
+    #result-overlay {
+      position: absolute; inset: 0; z-index: 50; display: none;
+      align-items: center; justify-content: center; padding: 18px;
+      background: rgba(2, 6, 23, 0.86); backdrop-filter: blur(6px);
+    }
+    #result-overlay.active { display: flex; }
+    .res-card {
+      width: 100%; max-width: 340px; border-radius: 22px; padding: 20px; text-align: center;
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 1.5px solid #34d399; box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    }
+    .res-card.lose { border-color: #f87171; }
+    .res-card h2 { font-size: 1.25rem; font-weight: 900; color: #fde047; margin-bottom: 6px; }
+    .res-card p { font-size: 0.8rem; color: #cbd5e1; margin-bottom: 12px; }
+    .rew-badge {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      background: rgba(250, 204, 21, 0.14); border: 1px solid #facc15;
+      color: #fde047; font-size: 0.85rem; font-weight: 900; margin-bottom: 14px;
+    }
+    .res-btns { display: flex; flex-direction: column; gap: 8px; }
+    .rbtn {
+      width: 100%; padding: 11px; border: none; border-radius: 13px;
+      font-weight: 900; font-size: 0.82rem; cursor: pointer; font-family: inherit;
+    }
+    .rbtn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; }
+    .rbtn-green { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .rbtn-slate { background: rgba(148, 163, 184, 0.18); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.3); }
+
+    #loading-overlay {
+      position: absolute; inset: 0; z-index: 45; display: none;
+      flex-direction: column; align-items: center; justify-content: center;
+      background: #060b16; color: #cbd5e1; font-size: 0.82rem; font-weight: 700; gap: 10px;
+    }
+    .spin {
+      width: 42px; height: 42px; border: 4px solid rgba(255,255,255,0.14);
+      border-top-color: #a78bfa; border-radius: 50%; animation: sp 0.8s linear infinite;
+    }
+    @keyframes sp { to { transform: rotate(360deg); } }
+    .dmg-pop {
+      position: absolute; z-index: 30; pointer-events: none;
+      font-weight: 900; font-size: 0.95rem; text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+      animation: popUp 0.8s ease-out forwards;
+    }
+    @keyframes popUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(1.15); }
+    }
+  </style>
+  <script src="../run-and-fight/three.bundle.js"></script>
+</head>
+<body>
+<div id="app">
+  <!-- MODE SELECT SCREEN -->
+  <section id="mode-screen">
+    <div class="hdr">
+      <div class="badge">CRAZY FARM • 3D ARENA</div>
+      <h1>⚔️ Battles Arena 3D</h1>
+      <p>Choose your squad size and unleash Hero Strikes to win rewards</p>
+    </div>
+    <div class="modes-list">
+      <button type="button" class="mode-card" onclick="launchBattleMode(3)">
+        <div class="mode-left">
+          <div class="mode-ico">🐾</div>
+          <div>
+            <div class="mode-title">3 vs 3 Skirmish</div>
+            <div class="mode-sub">Fast squad clash • Win +1,000 Pts</div>
+          </div>
+        </div>
+        <span class="mode-btn">FIGHT ▶</span>
+      </button>
+      <button type="button" class="mode-card" onclick="launchBattleMode(5)">
+        <div class="mode-left">
+          <div class="mode-ico">🛡️</div>
+          <div>
+            <div class="mode-title">5 vs 5 Squad Clash</div>
+            <div class="mode-sub">Mid-tier tactical fight • Win +2,500 Pts</div>
+          </div>
+        </div>
+        <span class="mode-btn">FIGHT ▶</span>
+      </button>
+      <button type="button" class="mode-card boss" onclick="launchBattleMode(7)">
+        <div class="mode-left">
+          <div class="mode-ico">🦖</div>
+          <div>
+            <div class="mode-title">7 vs 7 Grand Championship</div>
+            <div class="mode-sub">Boss raid showdown • Win +5,000 Pts</div>
+          </div>
+        </div>
+        <span class="mode-btn">BOSS RAID ▶</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 3D ARENA STAGE -->
+  <section id="arena-stage">
+    <canvas id="arenaCanvas"></canvas>
+
+    <div id="hud-top">
+      <button type="button" class="back-btn" onclick="exitToModes()" title="Back">✕</button>
+      <div class="hp-col">
+        <div class="hp-lbl"><span>🛡️ Your Squad</span><span id="pHpPct">100%</span></div>
+        <div class="hp-track"><div id="pHpFill" class="hp-fill hp-player"></div></div>
+      </div>
+      <div class="vs-pill" id="modeBadge">3v3</div>
+      <div class="hp-col">
+        <div class="hp-lbl"><span>👹 Enemy</span><span id="eHpPct">100%</span></div>
+        <div class="hp-track"><div id="eHpFill" class="hp-fill hp-enemy"></div></div>
+      </div>
+    </div>
+
+    <div id="hud-bottom">
+      <div class="log-pill" id="battleLog">⚔️ Preparing 3D Fighters...</div>
+      <button type="button" id="btnStrike" onclick="triggerHeroStrike()" disabled>⚡ HERO STRIKE</button>
+    </div>
+  </section>
+
+  <div id="loading-overlay">
+    <div class="spin"></div>
+    <div id="loadingLabel">Loading 3D Fighters...</div>
+  </div>
+
+  <!-- RESULT OVERLAY -->
+  <div id="result-overlay">
+    <div class="res-card" id="resCard">
+      <h2 id="resTitle">🏆 Victory!</h2>
+      <p id="resDesc">Your farm squad crushed the enemy formation!</p>
+      <div class="rew-badge" id="resRewardBadge">+1,000 🌾</div>
+      <div class="res-btns">
+        <button type="button" class="rbtn rbtn-gold" id="btnClaimDouble" onclick="claimBattleReward(true)">📺 Watch Ad &amp; Claim 2x</button>
+        <button type="button" class="rbtn rbtn-green" id="btnClaimSingle" onclick="claimBattleReward(false)">✅ Claim Reward</button>
+        <button type="button" class="rbtn rbtn-slate" onclick="exitToModes()">↺ Back to Modes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const MODELS_BASE = '../../assets/models/';
+  const ALLIED_ROSTER = ['dog', 'cow', 'horse', 'chicken', 'duck', 'rabbit', 'pig_boss'];
+  const ENEMY_ROSTER = ['bear_boss', 'lion_boss', 'dino_boss', 'pig_boss', 'rabbit', 'cow', 'dog'];
+  const MODEL_CONFIG = {
+    dog: { file: 'dog.glb', scale: 0.72 },
+    cow: { file: 'cow.glb', scale: 0.78 },
+    horse: { file: 'horse.glb', scale: 0.80 },
+    chicken: { file: 'chicken.glb', scale: 0.74 },
+    duck: { file: 'duck.glb', scale: 0.68 },
+    rabbit: { file: 'rabbit.glb', scale: 0.72 },
+    pig_boss: { file: 'pig_boss.glb', scale: 0.72 },
+    bear_boss: { file: 'bear_boss.glb', scale: 0.78 },
+    lion_boss: { file: 'lion_boss.glb', scale: 0.82 },
+    dino_boss: { file: 'dino_boss.glb', scale: 0.88 }
+  };
+
+  let scene, camera, renderer, clock;
+  let modelsCache = {};
+  let loadedReady = false;
+  let units = [];
+  let playerSquad = [];
+  let enemySquad = [];
+  let activeMode = 3;
+  let battleActive = false;
+  let combatTimer = null;
+  let animId = null;
+  let strikeCooldown = 0;
+  let lastResultReward = 1000;
+  let rewardClaimed = false;
+  let pendingClaim = null;
+
+  const AudioFX = {
+    ctx: null,
+    play(kind) {
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.connect(g); g.connect(this.ctx.destination);
+        if (kind === 'hit') {
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(170, t); osc.frequency.exponentialRampToValueAtTime(65, t + 0.14);
+          g.gain.setValueAtTime(0.18, t); g.gain.linearRampToValueAtTime(0, t + 0.14);
+          osc.start(t); osc.stop(t + 0.14);
+        } else if (kind === 'special') {
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(320, t); osc.frequency.exponentialRampToValueAtTime(760, t + 0.25);
+          g.gain.setValueAtTime(0.24, t); g.gain.linearRampToValueAtTime(0, t + 0.26);
+          osc.start(t); osc.stop(t + 0.26);
+        } else if (kind === 'win') {
+          osc.type = 'sine'; osc.frequency.setValueAtTime(523, t); osc.frequency.setValueAtTime(659, t + 0.1); osc.frequency.setValueAtTime(784, t + 0.2);
+          g.gain.setValueAtTime(0.2, t); g.gain.linearRampToValueAtTime(0, t + 0.45);
+          osc.start(t); osc.stop(t + 0.45);
+        }
+      } catch (e) {}
+    }
+  };
+
+  function preloadModels(cb) {
+    if (loadedReady) { cb(); return; }
+    document.getElementById('loading-overlay').style.display = 'flex';
+    const keys = Object.keys(MODEL_CONFIG);
+    let done = 0;
+    const finish = () => {
+      loadedReady = true;
+      document.getElementById('loading-overlay').style.display = 'none';
+      cb();
+    };
+    const safety = setTimeout(finish, 6000);
+    if (!window.THREE || !THREE.GLTFLoader) { clearTimeout(safety); finish(); return; }
+    const loader = new THREE.GLTFLoader();
+    keys.forEach((k) => {
+      loader.load(MODELS_BASE + MODEL_CONFIG[k].file, (gltf) => {
+        gltf.scene.traverse((c) => {
+          if (c.isMesh && c.material) {
+            if (c.material.metalness !== undefined) c.material.metalness = Math.min(c.material.metalness, 0.35);
+            if (c.material.roughness !== undefined) c.material.roughness = Math.max(c.material.roughness, 0.45);
+          }
+        });
+        modelsCache[k] = gltf.scene;
+        done++;
+        document.getElementById('loadingLabel').textContent = `Loading 3D Fighters (${done}/${keys.length})...`;
+        if (done >= keys.length) { clearTimeout(safety); finish(); }
+      }, undefined, () => {
+        done++;
+        if (done >= keys.length) { clearTimeout(safety); finish(); }
+      });
+    });
+  }
+
+  function createShadow(radius) {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 28);
+    g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    return m;
+  }
+
+  function buildScene(mode) {
+    const canvas = document.getElementById('arenaCanvas');
+    const w = Math.max(300, canvas.parentElement.clientWidth);
+    const h = Math.max(360, canvas.parentElement.clientHeight);
+    if (!renderer) {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    }
+    renderer.setSize(w, h, false);
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1224);
+    scene.fog = new THREE.FogExp2(0x0b1224, 0.025);
+
+    camera = new THREE.PerspectiveCamera(52, w / h, 0.1, 100);
+    camera.position.set(0, 5.4, 8.6);
+    camera.lookAt(0, 0.6, -0.4);
+    clock = new THREE.Clock();
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+    const dir = new THREE.DirectionalLight(0xfffaed, 1.45);
+    dir.position.set(6, 12, 8);
+    scene.add(dir);
+    scene.add(new THREE.HemisphereLight(0x93c5fd, 0x166534, 0.9));
+
+    const arenaFloor = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.2, 7.6, 0.4, 36),
+      new THREE.MeshLambertMaterial({ color: 0x1e3a2f })
+    );
+    arenaFloor.position.y = -0.2;
+    scene.add(arenaFloor);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(4.6, 4.9, 48),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.4 })
+    );
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
+    scene.add(ring);
+
+    units = [];
+    playerSquad = [];
+    enemySquad = [];
+
+    const count = mode;
+    const spread = Math.min(4.8, count * 0.95);
+    for (let i = 0; i < count; i++) {
+      const x = count === 1 ? 0 : -spread / 2 + (spread * i) / (count - 1);
+      const pKey = ALLIED_ROSTER[i % ALLIED_ROSTER.length];
+      const eKey = (mode === 7 && i === Math.floor(count / 2)) ? 'dino_boss' : ENEMY_ROSTER[i % ENEMY_ROSTER.length];
+
+      const pMax = mode === 7 ? 140 : 100;
+      const eMax = (mode === 7 && i === Math.floor(count / 2)) ? 260 : (mode === 7 ? 135 : 95);
+
+      const pUnit = spawnFighter('player', i, pKey, x, 2.35, Math.PI, pMax);
+      const eUnit = spawnFighter('enemy', i, eKey, x, -2.55, 0, eMax);
+      playerSquad.push(pUnit);
+      enemySquad.push(eUnit);
+      units.push(pUnit, eUnit);
+    }
+  }
+
+  function spawnFighter(team, idx, key, x, z, rotY, maxHp) {
+    const cfg = MODEL_CONFIG[key] || { scale: 0.72 };
+    let mesh;
+    if (modelsCache[key]) {
+      mesh = modelsCache[key].clone(true);
+      mesh.scale.setScalar(cfg.scale);
+      mesh.traverse((c) => { if (c.isMesh && c.material) c.material = c.material.clone(); });
+      const b = new THREE.Box3().setFromObject(mesh);
+      const baseY = Number.isFinite(b.min.y) ? -b.min.y : 0;
+      mesh.position.set(x, baseY, z);
+    } else {
+      mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.7, 0.9, 0.7),
+        new THREE.MeshLambertMaterial({ color: team === 'player' ? 0x10b981 : 0xef4444 })
+      );
+      mesh.position.set(x, 0.45, z);
+    }
+    mesh.rotation.y = rotY;
+    scene.add(mesh);
+    const sh = createShadow(0.55);
+    sh.position.set(x, 0.02, z);
+    scene.add(sh);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.52, 20),
+      new THREE.MeshBasicMaterial({ color: team === 'player' ? 0x34d399 : 0xf87171, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.03, z);
+    scene.add(ring);
+
+    return {
+      id: `${team}_${idx}`,
+      team, key, hp: maxHp, maxHp,
+      mesh, shadow: sh, ring,
+      basePos: mesh.position.clone(),
+      faceRot: rotY,
+      bobPhase: Math.random() * 6,
+      isAttacking: false, isDead: false
+    };
+  }
+
+  function spawnDmgPopup(worldPos, text, color) {
+    if (!camera || !renderer) return;
+    const v = worldPos.clone().add(new THREE.Vector3(0, 1.1, 0)).project(camera);
+    const stage = document.getElementById('arena-stage');
+    const px = (v.x * 0.5 + 0.5) * stage.clientWidth;
+    const py = (-v.y * 0.5 + 0.5) * stage.clientHeight;
+    const el = document.createElement('div');
+    el.className = 'dmg-pop';
+    el.style.left = px + 'px';
+    el.style.top = py + 'px';
+    el.style.color = color || '#fde047';
+    el.textContent = text;
+    stage.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+
+  function lungeAttack(att, tgt, dmg, isCrit, onImpact) {
+    if (!att || !tgt || att.isDead || tgt.isDead) return;
+    att.isAttacking = true;
+    const start = att.basePos.clone();
+    const tx = tgt.basePos.x;
+    const tz = tgt.basePos.z + (att.team === 'player' ? 0.85 : -0.85);
+    const t0 = performance.now();
+    let hitDone = false;
+    function step(now) {
+      if (!battleActive) return;
+      const pr = Math.min(1, (now - t0) / 480);
+      if (pr < 0.5) {
+        const k = pr / 0.5;
+        att.mesh.position.set(start.x + (tx - start.x) * k, start.y + Math.sin(k * Math.PI) * 0.55, start.z + (tz - start.z) * k);
+      } else {
+        if (!hitDone) {
+          hitDone = true;
+          AudioFX.play('hit');
+          spawnDmgPopup(tgt.basePos, (isCrit ? 'CRIT -' : '-') + dmg, isCrit ? '#facc15' : '#f87171');
+          onImpact();
+        }
+        const k = (pr - 0.5) / 0.5;
+        att.mesh.position.set(tx + (start.x - tx) * k, start.y + Math.sin(k * Math.PI) * 0.3, tz + (start.z - tz) * k);
+      }
+      if (pr < 1) requestAnimationFrame(step);
+      else { att.mesh.position.copy(start); att.isAttacking = false; }
+    }
+    requestAnimationFrame(step);
+  }
+
+  function updateHpBars() {
+    const pSum = playerSquad.reduce((s, u) => s + Math.max(0, u.hp), 0);
+    const pMax = Math.max(1, playerSquad.reduce((s, u) => s + u.maxHp, 0));
+    const eSum = enemySquad.reduce((s, u) => s + Math.max(0, u.hp), 0);
+    const eMax = Math.max(1, enemySquad.reduce((s, u) => s + u.maxHp, 0));
+    const pp = Math.round((pSum / pMax) * 100);
+    const ep = Math.round((eSum / eMax) * 100);
+    document.getElementById('pHpPct').textContent = pp + '%';
+    document.getElementById('eHpPct').textContent = ep + '%';
+    document.getElementById('pHpFill').style.width = pp + '%';
+    document.getElementById('eHpFill').style.width = ep + '%';
+  }
+
+  function knockoutUnit(u) {
+    if (u.isDead) return;
+    u.isDead = true;
+    u.mesh.rotation.z = u.team === 'player' ? -Math.PI / 2 : Math.PI / 2;
+    u.mesh.position.y = 0.2;
+    u.ring.visible = false;
+    u.mesh.traverse((c) => {
+      if (c.isMesh && c.material) { c.material.transparent = true; c.material.opacity = 0.35; }
+    });
+  }
+
+  function animateLoop() {
+    if (!battleActive) return;
+    animId = requestAnimationFrame(animateLoop);
+    const t = clock.getElapsedTime();
+    units.forEach((u) => {
+      if (u.isDead || u.isAttacking) return;
+      u.mesh.position.y = u.basePos.y + Math.abs(Math.sin(t * 3.8 + u.bobPhase)) * 0.05;
+    });
+    renderer.render(scene, camera);
+  }
+
+  window.launchBattleMode = function(mode) {
+    activeMode = mode;
+    rewardClaimed = false;
+    pendingClaim = null;
+    lastResultReward = mode === 7 ? 5000 : (mode === 5 ? 2500 : 1000);
+    document.getElementById('mode-screen').classList.add('hidden');
+    document.getElementById('result-overlay').classList.remove('active');
+    document.getElementById('modeBadge').textContent = mode === 7 ? '7v7 BOSS' : (mode + 'v' + mode);
+    document.getElementById('battleLog').textContent = '⚔️ Battle in progress! Tap Hero Strike when ready!';
+
+    preloadModels(() => {
+      buildScene(mode);
+      updateHpBars();
+      battleActive = true;
+      strikeCooldown = 0;
+      document.getElementById('btnStrike').disabled = false;
+      document.getElementById('btnStrike').textContent = '⚡ HERO STRIKE';
+      if (animId) cancelAnimationFrame(animId);
+      animateLoop();
+      startCombatTicker();
+    });
+  };
+
+  function startCombatTicker() {
+    if (combatTimer) clearInterval(combatTimer);
+    combatTimer = setInterval(() => {
+      if (!battleActive) return;
+      if (strikeCooldown > 0) {
+        strikeCooldown = Math.max(0, strikeCooldown - 0.85);
+        const btn = document.getElementById('btnStrike');
+        if (strikeCooldown <= 0) { btn.disabled = false; btn.textContent = '⚡ HERO STRIKE'; }
+        else { btn.disabled = true; btn.textContent = `⏳ ${Math.ceil(strikeCooldown)}s`; }
+      }
+
+      const pAlive = playerSquad.filter((u) => !u.isDead && u.hp > 0);
+      const eAlive = enemySquad.filter((u) => !u.isDead && u.hp > 0);
+      if (!pAlive.length || !eAlive.length) return;
+
+      const att = pAlive[Math.floor(Math.random() * pAlive.length)];
+      const tgt = eAlive[0];
+      const crit = Math.random() < 0.25;
+      const dmg = Math.round((18 + Math.random() * 12) * (crit ? 1.45 : 1.0));
+      lungeAttack(att, tgt, dmg, crit, () => {
+        tgt.hp = Math.max(0, tgt.hp - dmg);
+        if (tgt.hp <= 0) knockoutUnit(tgt);
+        updateHpBars();
+        if (enemySquad.every((u) => u.hp <= 0)) {
+          finishBattle(true);
+        }
+      });
+
+      setTimeout(() => {
+        if (!battleActive) return;
+        const p2 = playerSquad.filter((u) => !u.isDead && u.hp > 0);
+        const e2 = enemySquad.filter((u) => !u.isDead && u.hp > 0);
+        if (!p2.length || !e2.length) return;
+        const ea = e2[Math.floor(Math.random() * e2.length)];
+        const pt = p2[0];
+        const edmg = Math.round(14 + Math.random() * 10);
+        lungeAttack(ea, pt, edmg, false, () => {
+          pt.hp = Math.max(0, pt.hp - edmg);
+          if (pt.hp <= 0) knockoutUnit(pt);
+          updateHpBars();
+          if (playerSquad.every((u) => u.hp <= 0)) {
+            finishBattle(false);
+          }
+        });
+      }, 360);
+    }, 850);
+  }
+
+  window.triggerHeroStrike = function() {
+    if (!battleActive || strikeCooldown > 0) return;
+    const eAlive = enemySquad.filter((u) => !u.isDead && u.hp > 0);
+    if (!eAlive.length) return;
+    strikeCooldown = 5.0;
+    const btn = document.getElementById('btnStrike');
+    btn.disabled = true; btn.textContent = '⏳ 5s';
+    AudioFX.play('special');
+    document.getElementById('battleLog').textContent = '⚡ HERO STRIKE! Massive AoE damage across enemy line!';
+
+    eAlive.forEach((e) => {
+      const dmg = 34 + Math.floor(Math.random() * 14);
+      e.hp = Math.max(0, e.hp - dmg);
+      spawnDmgPopup(e.basePos, '⚡ -' + dmg, '#38bdf8');
+      if (e.hp <= 0) knockoutUnit(e);
+    });
+    updateHpBars();
+    if (enemySquad.every((u) => u.hp <= 0)) finishBattle(true);
+  };
+
+  function finishBattle(won) {
+    battleActive = false;
+    if (combatTimer) { clearInterval(combatTimer); combatTimer = null; }
+    const card = document.getElementById('resCard');
+    card.classList.toggle('lose', !won);
+    document.getElementById('resTitle').textContent = won ? '🏆 Squad Victory!' : '💀 Squad Defeated';
+    document.getElementById('resDesc').textContent = won
+      ? `You conquered ${activeMode === 7 ? 'Grand Boss Raid' : activeMode + 'v' + activeMode} Arena!`
+      : 'Your squad fell this round. Try again or upgrade tactics!';
+    document.getElementById('resRewardBadge').style.display = won ? 'inline-block' : 'none';
+    document.getElementById('resRewardBadge').textContent = `+${lastResultReward.toLocaleString('en-US')} Points`;
+    document.getElementById('btnClaimDouble').style.display = won ? 'block' : 'none';
+    document.getElementById('btnClaimSingle').style.display = won ? 'block' : 'none';
+    if (won) AudioFX.play('win');
+    document.getElementById('result-overlay').classList.add('active');
+  }
+
+  window.claimBattleReward = function(doubled) {
+    if (rewardClaimed) return;
+    if (window.parent !== window) {
+      pendingClaim = { doubled, base: lastResultReward };
+      window.parent.postMessage({
+        type: 'CRAZYFARM_BATTLE_WIN_CLAIM',
+        mode: activeMode,
+        baseReward: lastResultReward,
+        doubled: !!doubled
+      }, '*');
+    } else {
+      rewardClaimed = true;
+      const mult = doubled ? 2 : 1;
+      document.getElementById('resDesc').textContent = `Credited +${(lastResultReward * mult).toLocaleString('en-US')} Web Points!`;
+      document.getElementById('btnClaimDouble').style.display = 'none';
+      document.getElementById('btnClaimSingle').style.display = 'none';
+    }
+  };
+
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || d.type !== 'CRAZYFARM_BATTLE_CLAIM_RESULT') return;
+    if (d.success && pendingClaim) {
+      rewardClaimed = true;
+      document.getElementById('resDesc').textContent = `🎉 +${Number(d.awarded || 0).toLocaleString('en-US')} Points Added!`;
+      document.getElementById('btnClaimDouble').style.display = 'none';
+      document.getElementById('btnClaimSingle').style.display = 'none';
+    }
+  });
+
+  window.exitToModes = function() {
+    battleActive = false;
+    if (combatTimer) { clearInterval(combatTimer); combatTimer = null; }
+    if (animId) { cancelAnimationFrame(animId); animId = null; }
+    document.getElementById('result-overlay').classList.remove('active');
+    document.getElementById('mode-screen').classList.remove('hidden');
+  };
+</script>
+</body>
+</html>
